@@ -1,5 +1,5 @@
-
 name: OCI Instance Retry
+
 on:
   schedule:
     - cron: '*/5 * * * *'
@@ -23,12 +23,27 @@ jobs:
           region=${{ secrets.OCI_REGION }}
           key_file=~/.oci/oci_api_key.pem
           EOF
+          chmod 600 ~/.oci/config
 
       - name: Launch Instance
         run: |
           printf "%s\n" "${{ secrets.SSH_PUB_KEY }}" > /tmp/id_ed25519.pub
+          chmod 644 /tmp/id_ed25519.pub
+
+          ADS=(
+            "RAvb:EU-FRANKFURT-1-AD-1"
+            "RAvb:EU-FRANKFURT-1-AD-2"
+            "RAvb:EU-FRANKFURT-1-AD-3"
+          )
+
+          MIN_NUM=$(date -u +%M | sed 's/^0//')
+          MIN_NUM=${MIN_NUM:-0}
+          IDX=$(( (MIN_NUM / 5) % 3 ))
+          AD="${ADS[$IDX]}"
+
+          echo "Tentativo su AD: $AD"
           oci compute instance launch \
-            --availability-domain "${{ secrets.OCI_AD }}" \
+            --availability-domain "$AD" \
             --compartment-id "${{ secrets.OCI_TENANCY }}" \
             --shape "VM.Standard.A1.Flex" \
             --shape-config '{"ocpus": 2, "memoryInGBs": 12}' \
